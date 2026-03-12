@@ -25,6 +25,7 @@ pub struct SsoProviderConfig {
     pub return_domain_whitelist: Option<Vec<String>>,
     #[serde(default)]
     pub auto_create_users: bool,
+    pub auto_create_roles: bool,
 }
 
 impl SsoProviderConfig {

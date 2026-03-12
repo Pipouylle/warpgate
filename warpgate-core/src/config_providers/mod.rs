@@ -43,6 +43,7 @@ pub trait ConfigProvider {
         username: &str,
         managed_role_names: Option<Vec<String>>,
         active_role_names: Vec<String>,
+        sso_config: SsoProviderConfig,
     ) -> Result<(), WarpgateError>;
 
     async fn get_credential_policy(

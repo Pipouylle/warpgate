@@ -254,29 +254,63 @@ impl Api {
             });
         }
 
+        debug!("valeur de role_option: {:?}", provider_config.clone().auto_create_roles);
+
         let mappings = provider_config.provider.role_mappings();
+        debug!("le mapping est: {:?}", mappings.clone());
+        debug!("les groupes de la réponse sont: {:?}", response.groups.clone());
         if let Some(remote_groups) = response.groups {
             // If mappings is not set, all groups are subject to sync
             // and names won't be remapped
-            let managed_role_names = mappings
-                .as_ref()
-                .map(|m| m.iter().map(|x| x.1.clone()).collect::<Vec<_>>());
-
-            let active_role_names: Vec<_> = remote_groups
-                .iter()
-                .filter_map({
-                    |r| {
+            let managed_role_names: Option<Vec<String>> = if provider_config.auto_create_roles {
+                let all_managed: Vec<String> = remote_groups
+                    .iter()
+                    .map(|r| {
                         if let Some(ref mappings) = mappings {
-                            mappings.get(r).cloned()
+                            mappings.get(r).cloned().unwrap_or_else(|| r.clone())
                         } else {
-                            Some(r.clone())
+                            r.clone()
                         }
-                    }
-                })
-                .collect();
+                    })
+                    .collect();
+                Some(all_managed)
+            } else {
+                mappings.as_ref().map(|m| m.iter().map(|x| x.1.clone()).collect())
+            };
+
+            let active_role_names: Vec<_>;
+
+            match provider_config.clone().auto_create_roles {
+                true => {
+                    active_role_names = remote_groups
+                        .iter()
+                        .map(|r| {
+                            if let Some(ref mappings) = mappings {
+                                mappings.get(r).cloned().unwrap_or_else(|| r.clone())
+                            } else {
+                                r.clone()
+                            }
+                        })
+                        .collect();
+                }
+                false => {
+                    active_role_names = remote_groups
+                        .iter()
+                        .filter_map({
+                            |r| {
+                                if let Some(ref mappings) = mappings {
+                                    mappings.get(r).cloned()
+                                } else {
+                                    Some(r.clone())
+                                }
+                            }
+                        })
+                        .collect();
+                }
+            };
 
             debug!("SSO role mappings for {username}: active={active_role_names:?}, managed={managed_role_names:?}");
-            cp.apply_sso_role_mappings(&username, managed_role_names, active_role_names)
+            cp.apply_sso_role_mappings(&username, managed_role_names, active_role_names, provider_config.clone())
                 .await?;
         }
 

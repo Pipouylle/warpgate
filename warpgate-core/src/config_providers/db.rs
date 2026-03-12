@@ -553,6 +553,7 @@ impl ConfigProvider for DatabaseConfigProvider {
         username: &str,
         managed_role_names: Option<Vec<String>>,
         assigned_role_names: Vec<String>,
+        sso_config: SsoProviderConfig,
     ) -> Result<(), WarpgateError> {
         let db = self.db.lock().await;
 
@@ -572,12 +573,32 @@ impl ConfigProvider for DatabaseConfigProvider {
                 .collect(),
         };
 
+        debug!("managed_role_names after: {:?}", managed_role_names);
+
         for role_name in managed_role_names.into_iter() {
-            let role = entities::Role::Entity::find()
+            let role_option = entities::Role::Entity::find()
                 .filter(entities::Role::Column::Name.eq(role_name.clone()))
                 .one(&*db)
-                .await?
-                .ok_or_else(|| WarpgateError::RoleNotFound(role_name.clone()))?;
+                .await?;
+
+            let role = match role_option {
+                Some(existing_role) => existing_role,
+                None => {
+                    if sso_config.auto_create_roles {
+                        let new_role = entities::Role::ActiveModel {
+                            id: Set(Uuid::new_v4()),
+                            name: Set(role_name.clone()),
+                            description: Set(String::from("Auto-created role")),
+                        };
+                        new_role.insert(&*db).await?
+                    } else {
+                        return Err(WarpgateError::RoleNotFound(role_name.clone()).into());
+                    }
+                }
+            };
+
+            debug!("un role stp marche: {:?}", role);
+
 
             let assignment = entities::UserRoleAssignment::Entity::find()
                 .filter(entities::UserRoleAssignment::Column::UserId.eq(user.id))

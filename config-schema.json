@@ -504,6 +504,10 @@
           "type": "boolean",
           "default": false
         },
+        "auto_create_roles": {
+          "type": "boolean",
+          "default": false
+        },
         "label": {
           "type": [
             "string",
